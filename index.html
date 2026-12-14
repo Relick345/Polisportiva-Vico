@@ -32,8 +32,9 @@ html,body{background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',
 #band{position:relative;overflow:hidden}
 #band:before{content:"";position:absolute;right:-70px;top:-80px;width:200px;height:200px;border-radius:99px;border:28px solid var(--coral);opacity:.22;pointer-events:none}
 #band:after{content:"";position:absolute;left:-60px;bottom:-90px;width:170px;height:170px;border-radius:99px;background:var(--coral);opacity:.08;pointer-events:none}
-.pb{background:rgba(255,255,255,.16);color:#fff;padding:.45rem .9rem;font-size:.82rem;border-radius:999px;font-weight:700;backdrop-filter:blur(6px)}
+.pb{background:rgba(255,255,255,.16);color:#fff;padding:.68rem .95rem;font-size:.82rem;border-radius:999px;font-weight:700;backdrop-filter:blur(6px)}
 .content{position:relative;background:var(--bg);border-radius:1.75rem 1.75rem 0 0;margin-top:-1.5rem;padding:1.1rem 1rem 8rem;min-height:70vh;box-shadow:0 -14px 30px -24px rgba(0,0,0,.35)}
+#tools{position:sticky;z-index:40;background:var(--bg);padding-top:.45rem}
 .dy{flex:none;width:3.5rem;text-align:center;color:#fff;padding:.2rem 0}
 .dy .l{display:block;font-size:.78rem;font-weight:700;opacity:.8}
 .dy .n{position:relative;width:2.9rem;height:2.9rem;border-radius:99px;display:grid;place-items:center;margin:.25rem auto 0;font-weight:800;font-size:1.2rem;transition:all .2s}
@@ -180,10 +181,12 @@ button,a,.dy{touch-action:manipulation}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,doc,getDoc,setDoc,deleteDoc,onSnapshot,writeBatch,serverTimestamp,updateDoc,query,orderBy} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,doc,getDoc,setDoc,deleteDoc,onSnapshot,writeBatch,serverTimestamp,updateDoc,query,orderBy,initializeFirestore,persistentLocalCache,persistentMultipleTabManager} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig={apiKey:"AIzaSyAkkXqDZlSJUwdjFWkvoUfHagvAQJA9pWQ",authDomain:"vico-f7511.firebaseapp.com",projectId:"vico-f7511",storageBucket:"vico-f7511.firebasestorage.app",messagingSenderId:"33132981262",appId:"1:33132981262:web:245696feacf34c70a8205f",measurementId:"G-6CMTDLB87K"};
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+/* Cache locale persistente: in palestra la rete salta; le presenze segnate offline
+   restano in coda e si sincronizzano da sole al rientro della connessione. */
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 // Admin di riserva: funzionano sempre (email verificata). Tutti gli altri ruoli si cambiano da Firestore → users → campo "ruolo".
 const ADMINS=["marianna.coccimiglio@gmail.com","mariannacoccimiglio@gmail.com","riccardo.nicchi27@gmail.com","riccardonicchi27@gmail.com"];
 const DATA={"b2627":{"Lunedi":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Simoncelli IN","Simoncelli OUT","Vico"],"slots":[["14:00",{}],["14:30",{"Vico":"Pallavolo u14F"}],["15:00",{}],["15:30",{"Nomentano":"Yoga (da confermare)"}],["16:00",{"Vico":"Ginnastica Adulti"}],["16:30",{"Simoncelli IN":"Basket","Simoncelli OUT":"Atletica"}],["17:00",{"Vico":"Pallavolo S3"}],["17:30",{}],["18:00",{"Simoncelli IN":"Basket"}],["18:30",{}],["19:00",{"G.Bruno Gin":"Prepugilistica","Vico":"Ginnastica Adulti"}],["19:30",{}],["20:00",{"G.Bruno Gin":"MMA","Nomentano":"Pallavolo Amatoriale","Vico":"Disponibile"}],["20:30",{"Vico":"Difesa Personale"}],["21:00",{}],["21:30",{}],["22:00",{}],["22:30",{}],["23:00",{}]]},"Martedi":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Simoncelli IN","Simoncelli OUT","Vico"],"slots":[["14:00",{}],["14:30",{}],["15:00",{"G.Bruno Succ":"Disponibile"}],["15:30",{}],["16:00",{"Vico":"Karate"}],["16:30",{"Simoncelli IN":"Pallavolo S3","Simoncelli OUT":"Calcio"}],["17:00",{"Nomentano":"Pallavolo u14F"}],["17:30",{}],["18:00",{"Simoncelli IN":"Posturale"}],["18:30",{}],["19:00",{"Simoncelli IN":"Funzionale Crossfit"}],["19:30",{}],["20:00",{"G.Bruno Vol":"MMA","Vico":"Ginnastica Funzionale"}],["20:30",{"G.Bruno Succ":"Pallavolo Amatoriale Rinascita","Simoncelli IN":"Yoga - FRA"}],["21:00",{"Vico":"Disponibile"}],["21:30",{}],["22:00",{}],["22:30",{}],["23:00",{}]]},"Mercoledi":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Simoncelli IN","Simoncelli OUT","Vico"],"slots":[["14:00",{}],["14:30",{"Vico":"Pallavolo u14M"}],["15:00",{}],["15:30",{"Nomentano":"Yoga (da confermare)"}],["16:00",{"Vico":"Ginnastica Adulti"}],["16:30",{"Simoncelli IN":"Karate Junior","Simoncelli OUT":"Pattinaggio"}],["17:00",{"Vico":"Disponibile"}],["17:30",{}],["18:00",{"G.Bruno Succ":"Disponibile"}],["18:30",{}],["19:00",{"G.Bruno Gin":"Disponibile","Vico":"Ginnastica Adulti"}],["19:30",{}],["20:00",{"G.Bruno Vol":"MMA","G.Bruno Succ":"Disponibile","Nomentano":"Pallavolo Amatoriale","Vico":"Disponibile"}],["20:30",{"Vico":"Difesa Personale"}],["21:00",{}],["21:30",{}],["22:00",{}],["22:30",{}],["23:00",{}]]},"Giovedi":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Simoncelli IN","Simoncelli OUT","Vico"],"slots":[["14:00",{}],["14:30",{}],["15:00",{"G.Bruno Succ":"Disponibile"}],["15:30",{}],["16:00",{"Vico":"Karate"}],["16:30",{"Simoncelli IN":"Pallavolo S3","Simoncelli OUT":"Atletica / MTB"}],["17:00",{}],["17:30",{}],["18:00",{"Simoncelli IN":"Funzionale Crossfit"}],["18:30",{}],["19:00",{"Simoncelli IN":"Yoga - FRA"}],["19:30",{}],["20:00",{"G.Bruno Gin":"MMA","Nomentano":"Pallavolo u14F","Simoncelli IN":"Yoga - FRA","Vico":"Ginnastica Funzionale"}],["20:30",{"G.Bruno Succ":"Disponibile"}],["21:00",{"Vico":"Disponibile"}],["21:30",{}],["22:00",{}],["22:30",{}],["23:00",{}]]},"Venerdi":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Simoncelli IN","Simoncelli OUT","Vico"],"slots":[["14:00",{}],["14:30",{"Vico":"Pallavolo u14F"}],["15:00",{}],["15:30",{}],["16:00",{"Vico":"Ginnastica Adulti"}],["16:30",{"Simoncelli IN":"Basket","Simoncelli OUT":"Calcio"}],["17:00",{"Vico":"Pallavolo S3"}],["17:30",{}],["18:00",{"Simoncelli IN":"Basket"}],["18:30",{}],["19:00",{"G.Bruno Gin":"Prepugilistica","Vico":"Ginnastica Adulti"}],["19:30",{}],["20:00",{"G.Bruno Vol":"MMA","Vico":"Disponibile"}],["20:30",{}],["21:00",{}],["21:30",{}],["22:00",{}],["22:30",{}],["23:00",{}]]},"Sabato":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Simoncelli IN","Simoncelli OUT","Vico"],"slots":[["09:00",{}],["09:30",{"Simoncelli IN":"Yoga - FRA"}],["10:00",{"Simoncelli OUT":"MTB"}],["10:30",{}],["11:00",{}],["11:30",{}],["12:00",{}],["12:30",{}],["13:00",{}],["13:30",{}],["14:00",{}],["14:30",{}],["15:00",{}],["15:30",{}],["16:00",{}],["16:30",{}],["17:00",{}],["17:30",{}],["18:00",{}],["18:30",{}],["19:00",{}],["19:30",{}],["20:00",{}],["20:30",{}],["21:00",{}],["21:30",{}],["22:00",{}],["22:30",{}]]}},"orig":{"Lunedi":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Vico"],"slots":[["14:00",{}],["14:30",{"Vico":"Pallavolo u14F"}],["15:00",{}],["15:30",{}],["16:00",{"Vico":"Ginnastica Adulti"}],["16:30",{}],["17:00",{"Vico":"Pallavolo S3"}],["17:30",{}],["18:00",{}],["18:30",{"G.Bruno Gin":"Disponibile"}],["19:00",{"Vico":"Ginnastica Adulti"}],["19:30",{}],["20:00",{"Nomentano":"Pallavolo Amatoriale","Vico":"Disponibile"}],["20:30",{"Vico":"Difesa Personale"}],["21:00",{}],["21:30",{}],["22:00",{}],["22:30",{}],["23:00",{}]]},"Martedi":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Vico"],"slots":[["14:00",{}],["14:30",{}],["15:00",{"G.Bruno Succ":"Disponibile"}],["15:30",{}],["16:00",{"Vico":"Karate"}],["16:30",{}],["17:00",{"Nomentano":"Disponibile"}],["17:30",{}],["18:00",{}],["18:30",{}],["19:00",{}],["19:30",{}],["20:00",{"G.Bruno Vol":"Disponibile","Vico":"Ginnastica Funzionale"}],["20:30",{"G.Bruno Vol":"Difesa Personale","G.Bruno Succ":"Pallavolo Amatoriale Rinascita"}],["21:00",{"Vico":"Disponibile"}],["21:30",{}],["22:00",{}],["22:30",{}],["23:00",{}]]},"Mercoledi":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Vico"],"slots":[["14:00",{}],["14:30",{}],["15:00",{}],["15:30",{}],["16:00",{"Vico":"Ginnastica Adulti"}],["16:30",{}],["17:00",{"Vico":"Pallavolo u14M"}],["17:30",{}],["18:00",{"G.Bruno Succ":"Pallavolo Diamond","Nomentano":"Pallavolo Diamond"}],["18:30",{}],["19:00",{"G.Bruno Gin":"Disponibile","Vico":"Ginnastica Adulti"}],["19:30",{}],["20:00",{"G.Bruno Vol":"Disponibile","G.Bruno Succ":"Pallavolo Amatoriale","Nomentano":"Pallavolo u14F","Vico":"Disponibile"}],["20:30",{"Vico":"Difesa Personale"}],["21:00",{}],["21:30",{}],["22:00",{}],["22:30",{}],["23:00",{}]]},"Giovedi":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Vico"],"slots":[["14:00",{}],["14:30",{"G.Bruno Succ":"Disponibile"}],["15:00",{}],["15:30",{}],["16:00",{"Vico":"Karate"}],["16:30",{}],["17:00",{}],["17:30",{}],["18:00",{}],["18:30",{}],["19:00",{}],["19:30",{}],["20:00",{"G.Bruno Gin":"Disponibile","Nomentano":"Disponibile","Vico":"Ginnastica Funzionale"}],["20:30",{"G.Bruno Succ":"Disponibile"}],["21:00",{"Vico":"Disponibile"}],["21:30",{}],["22:00",{}],["22:30",{}],["23:00",{}]]},"Venerdi":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Vico"],"slots":[["14:00",{}],["14:30",{"Vico":"Pallavolo u14F"}],["15:00",{}],["15:30",{}],["16:00",{"Vico":"Ginnastica Adulti"}],["16:30",{}],["17:00",{"Vico":"Pallavolo S3"}],["17:30",{}],["18:00",{}],["18:30",{}],["19:00",{"G.Bruno Gin":"Disponibile","Vico":"Ginnastica Adulti"}],["19:30",{}],["20:00",{"G.Bruno Vol":"Disponibile","Vico":"Disponibile"}],["20:30",{}],["21:00",{}],["21:30",{}],["22:00",{}],["22:30",{}],["23:00",{}]]},"Sabato":{"gyms":["G.Bruno Gin","G.Bruno Vol","G.Bruno Succ","Nomentano","Vico"],"slots":[["14:00",{}],["14:30",{}],["15:00",{}],["15:30",{}],["16:00",{}],["16:30",{}],["17:00",{}],["17:30",{}],["18:00",{}],["18:30",{}],["19:00",{}],["19:30",{}],["20:00",{}],["20:30",{}],["21:00",{}],["21:30",{}],["22:00",{}],["22:30",{}]]}}};
@@ -284,8 +287,9 @@ onAuthStateChanged(auth,async u=>{
    su telefono con rete debole arriverebbe prima della risposta del server e farebbe
    sparire i bambini (o le presenze) per un attimo, come se si fosse resettato tutto. */
 const staleEmpty=sn=>sn.empty&&sn.metadata.fromCache;
-onSnapshot(collection(db,'bambini'),sn=>{if(staleEmpty(sn))return;S.kids=sn.docs.map(d=>{const x=d.data();return {id:d.id,...x,sport:ns(x.sport)}});S._x=null;S.loaded=true;onData()},e=>{S.loaded=true;toast('Errore lettura: '+e.code+' — pubblica le nuove regole Firestore');onData()});
-onSnapshot(collection(db,'presenze'),sn=>{if(staleEmpty(sn))return;S.pres={};sn.forEach(d=>{S.pres[d.id]=d.data().stato});onData()},()=>{});
+let pend=false;
+onSnapshot(collection(db,'bambini'),sn=>{if(staleEmpty(sn))return;pend=!!sn.metadata.hasPendingWrites;S.kids=sn.docs.map(d=>{const x=d.data();return {id:d.id,...x,sport:ns(x.sport)}});S._x=null;S.loaded=true;onData()},e=>{S.loaded=true;toast('Errore lettura: '+e.code+' — pubblica le nuove regole Firestore');onData()});
+onSnapshot(collection(db,'presenze'),sn=>{if(staleEmpty(sn))return;pend=!!sn.metadata.hasPendingWrites;S.pres={};sn.forEach(d=>{S.pres[d.id]=d.data().stato});onData()},()=>{});
 async function commitOps(ops){for(let i=0;i<ops.length;i+=400){const b=writeBatch(db);ops.slice(i,i+400).forEach(([r,d])=>b.set(r,d));await b.commit()}}
 /* Scritture in volo: un secondo tocco sullo stesso bambino mentre il primo salvataggio
    non è ancora partito lo annullerebbe (doppio tap = presenza che si toglie da sola). */
@@ -399,14 +403,24 @@ function buildShell(){
    </div>
    <div id="inst" class="hidden surf rounded-2xl p-3 mb-3 flex items-center gap-3 fade"><span class="ico" style="width:2.6rem;height:2.6rem">${ic('plus',20)}</span><span class="flex-1 min-w-0"><b class="block text-[.95rem] leading-tight">Metti Vico sulla Home</b><span class="text-xs font-semibold" style="color:var(--mute)">Icona sul telefono, a schermo intero</span></span><button data-act="install" class="btn px-3.5 py-2.5 text-sm text-white flex-none" style="background:var(--coral)">Installa</button><button data-act="instx" class="flex-none grid place-items-center" style="width:2.5rem;height:2.5rem;border-radius:999px;color:var(--mute)" aria-label="Nascondi">${ic('x',16)}</button></div>
     <div id="note"></div>
-   <div id="tools"><div id="spchips" class="scroll-x flex gap-2 mb-2.5"></div><div class="relative mb-2.5"><span class="absolute left-3.5 top-3.5" style="color:var(--mute)">${ic('search',18)}</span><input id="q" value="${esc(S.q)}" placeholder="Cerca per nome o classe…" class="inp" style="padding-left:2.6rem"></div>
+   <div id="tools"><div id="spchips" class="scroll-x flex gap-2 mb-2.5"></div><div class="relative mb-2.5"><span class="absolute left-3.5 top-3.5" style="color:var(--mute)">${ic('search',18)}</span><input id="q" value="${esc(S.q)}" placeholder="Cerca per nome o classe…" class="inp" style="padding-left:2.6rem;padding-right:2.9rem"><button id="qX" class="absolute right-2 top-1/2 -translate-y-1/2 grid place-items-center rounded-full ${S.q?'':'hidden'}" style="width:2.5rem;height:2.5rem;background:var(--surf2);color:var(--mute)" aria-label="Cancella la ricerca">${ic('x',16)}</button></div>
     <div class="scroll-x flex gap-2 mb-3">${[['tutti','Tutti'],['da','Da segnare'],['presente','Presenti'],['assente','Assenti']].map(([k,t])=>`<button data-f="${k}" class="btn chip rounded-full">${t}</button>`).join('')}<button id="allp" data-act="allp" class="btn chip rounded-full hidden" style="color:var(--okt)">${ic('all',15)} Tutti presenti</button></div></div>
    <div id="list" class="space-y-2"></div>
     <button data-act="fb" class="btn surf w-full mt-5 p-3.5 flex items-center gap-3 text-left"><span class="ico" style="width:2.6rem;height:2.6rem">${ic('bulb',20)}</span><span class="flex-1 min-w-0"><b class="block text-[.95rem]">Hai un'idea o un problema?</b><span class="text-xs font-semibold" style="color:var(--mute)">Scrivimi qui: ti rispondo in chat</span></span><span style="color:var(--mute)">${ic('chev',18)}</span></button></div>`;
-  $('#q').oninput=e=>{S.q=e.target.value;renderList()};
+  $('#q').oninput=e=>{S.q=e.target.value;$('#qX').classList.toggle('hidden',!e.target.value);renderList()};
+  /* La X svuota la ricerca ma tiene il focus nella casella: la tastiera resta aperta
+     per continuare a scrivere (il tap sul pulsante altrimenti la chiuderebbe). */
+  $('#qX').onclick=()=>{const i=$('#q');i.value='';S.q='';$('#qX').classList.add('hidden');i.focus();renderList()};
   $('#strip').onscroll=onStrip;$('#strip').addEventListener('scroll',()=>{},{passive:true});
   buildStrip();
+  setToolsTop();
 }
+/* Ricerca e filtri sempre in vista: la riga resta appiccicata sotto l'header mentre la
+   lista scorre (su telefono l'offset va misurato, l'header cambia altezza col tema e col safe-area). */
+function setToolsTop(){const t=$('#tools'),h=$('#top');if(t&&h)t.style.top=h.offsetHeight+'px'}
+addEventListener('resize',setToolsTop);
+addEventListener('offline',()=>refresh());
+addEventListener('online',()=>refresh());
 function refresh(){
   if(!S.shell)return;
   if(S.view!=='all'&&!sportsToday().includes(S.view))S.view='all';
@@ -415,7 +429,7 @@ function refresh(){
   document.querySelectorAll('.dy').forEach(b=>{const k=b.dataset.d;b.classList.toggle('on',k===S.date)});
   $('#mon').textContent=cap(MONTHS[d.getMonth()])+' '+d.getFullYear();
   $('#ttl').textContent=`${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  $('#sub').textContent=(S.view==='all'?'Tutti gli sport':SPORT[S.view].e+' '+S.view)+(S.date===TODAY()?' · oggi':'');
+  $('#sub').textContent=(S.view==='all'?'Tutti gli sport':SPORT[S.view].e+' '+S.view)+(S.date===TODAY()?' · oggi':'')+(pend||!navigator.onLine?' · ⏳ da sincronizzare':'');
   $('#clr').classList.toggle('hidden',S.view==='all');$('#today').classList.toggle('hidden',S.date===TODAY());
   $('#stats').classList.toggle('hidden',we);$('#tools').classList.toggle('hidden',we);$('#fab').classList.toggle('hidden',we);
   $('#allp').classList.toggle('hidden',!S.can);
@@ -702,10 +716,13 @@ function kidModal(id){
   const lock=async fn=>{if(saving)return;saving=true;$('#fOk').disabled=true;$('#fOk').textContent='Salvataggio…';try{await fn()}catch(e){toast('Errore: '+(e.code||e.message));saving=false;$('#fOk').disabled=false;$('#fOk').textContent='Salva'}};
   $('#fOk').onclick=()=>lock(async()=>{
     const nome=$('#fN').value.trim();if(!nome){toast('Inserisci il nome');saving=false;$('#fOk').disabled=false;$('#fOk').textContent='Salva';return}
-    const giorno=$('#fG').value,nid=id||kidId(giorno,nome);
-    if(!id&&S.kids.some(x=>x.id===nid)&&!confirm(`Esiste già "${nome}" il ${giorno}. Vuoi sovrascriverlo?`)){saving=false;$('#fOk').disabled=false;$('#fOk').textContent='Salva';return}
-    /* Un'unica scrittura atomica: o si salvano nome e telefono insieme, o niente. */
+    const giorno=$('#fG').value,nid=kidId(giorno,nome);
+    if(S.kids.some(x=>x.id===nid&&x.id!==id)&&!confirm(`Esiste già "${nome}" il ${giorno}. Vuoi sovrascriverlo?`)){saving=false;$('#fOk').disabled=false;$('#fOk').textContent='Salva';return}
+    /* Un'unica scrittura atomica: o si salvano nome e telefono insieme, o niente.
+       Rinominare o cambiare giorno sposta il documento: il vecchio si cancella nello
+       stesso batch, altrimenti il bambino riapparirebbe con il vecchio nome. */
     const b=writeBatch(db);
+    if(id&&id!==nid){b.delete(doc(db,'bambini',id));b.delete(doc(db,'contatti',id))}
     b.set(doc(db,'bambini',nid),{nome,sport:$('#fS').value,classe:$('#fC').value.trim(),giorno,nota:$('#fN2').value.trim()});
     b.set(doc(db,'contatti',nid),{tel:$('#fT').value.trim()});
     await b.commit();
