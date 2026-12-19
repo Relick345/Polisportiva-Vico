@@ -3,7 +3,7 @@
    - librerie e font vengono salvati per aprire l'app più in fretta
    - i dati (Firebase) non passano di qui: restano sempre in tempo reale
    - le notifiche push arrivano qui quando l'app è chiusa (solo se un Cloud Function le invia) */
-const V='vico-v2',SHELL=['./','icon-192.png','icon-512.png'];
+const V='vico-v3',SHELL=['./','icon-192.png','icon-512.png','logo.png'];
 const LIBS=['cdn.tailwindcss.com','cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com','www.gstatic.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
