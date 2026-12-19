@@ -45,7 +45,7 @@ html,body{background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',
 .tile b{display:block;font-size:1.55rem;line-height:1.1;font-weight:800;color:color-mix(in srgb,var(--t) 85%,var(--ink))}.tile span{font-size:.68rem;font-weight:700;color:var(--mute)}
 .pbar{height:.65rem;border-radius:99px;background:var(--surf2);border:1px solid var(--line);overflow:hidden;display:flex;box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}
 .pbar i{display:block;height:100%;transition:width .5s cubic-bezier(.2,.8,.2,1)}
-.kid{border-radius:1.1rem;border-left:4px solid var(--line);padding:.65rem .75rem;transition:background .2s,border-color .2s,transform .18s,box-shadow .2s;animation:ci .35s cubic-bezier(.2,.8,.2,1) both}
+.kid{border-radius:1.1rem;border-left:4px solid var(--line);padding:.65rem .75rem;transition:background .2s,border-color .2s,transform .18s,box-shadow .2s;animation:ci .35s cubic-bezier(.2,.8,.2,1) both;touch-action:pan-y;will-change:transform}
 .kid:active{transform:scale(.985)}
 .kid.presente{border-left-color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,var(--surf));box-shadow:0 8px 20px -16px var(--ok)}
 .kid.assente{border-left-color:var(--ko);background:color-mix(in srgb,var(--ko) 7%,var(--surf));box-shadow:0 8px 20px -16px var(--ko)}
@@ -182,8 +182,13 @@ button,a,.dy{touch-action:manipulation}
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,collection,doc,getDoc,setDoc,deleteDoc,onSnapshot,writeBatch,serverTimestamp,updateDoc,query,orderBy,initializeFirestore,persistentLocalCache,persistentMultipleTabManager} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getMessaging,getToken,onMessage,isSupported as msgSupported} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 
 const firebaseConfig={apiKey:"AIzaSyAkkXqDZlSJUwdjFWkvoUfHagvAQJA9pWQ",authDomain:"vico-f7511.firebaseapp.com",projectId:"vico-f7511",storageBucket:"vico-f7511.firebasestorage.app",messagingSenderId:"33132981262",appId:"1:33132981262:web:245696feacf34c70a8205f",measurementId:"G-6CMTDLB87K"};
+/* Chiave pubblica VAPID per le notifiche push: da generare in
+   Firebase Console → Impostazioni progetto → Cloud Messaging → Certificati web push.
+   Finché resta vuota, il pulsante "Notifiche push" avvisa che manca la configurazione. */
+const VAPID_KEY="";
 /* Cache locale persistente: in palestra la rete salta; le presenze segnate offline
    restano in coda e si sincronizzano da sole al rientro della connessione. */
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
@@ -196,7 +201,7 @@ const DOPO='Dopo scuola sportivo';
 const ns=x=>x==='Da assegnare'?DOPO:x;
 const DAYS=['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'];
 const MONTHS=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
-const ic=(n,s=20)=>{const P={chat:'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/>',send:'<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',back:'<path d="M15 18l-6-6 6-6"/>',chev:'<path d="M9 18l6-6-6-6"/>',bulb:'<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',check:'<path d="M20 6 9 17l-5-5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',ban:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',dots:'<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',in:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',wa:'<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/>',chart:'<path d="M3 3v18h18M7 15l4-4 3 3 5-6"/>',grid:'<path d="M3 3h18v18H3zM3 9h18M9 21V9"/>',copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M17 4.5a3.5 3.5 0 0 1 0 7M22 20c0-2.6-1.7-4.6-4.5-5.4"/>',eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',undo:'<path d="M3 7v6h6M3 13a9 9 0 1 0 3-7"/>',all:'<path d="M20 6 9 17l-5-5M22 10l-8.5 8.5L11 16"/>'};
+const ic=(n,s=20)=>{const P={chat:'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/>',send:'<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',back:'<path d="M15 18l-6-6 6-6"/>',chev:'<path d="M9 18l6-6-6-6"/>',bulb:'<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',check:'<path d="M20 6 9 17l-5-5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',ban:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',dots:'<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',in:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',wa:'<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/>',chart:'<path d="M3 3v18h18M7 15l4-4 3 3 5-6"/>',grid:'<path d="M3 3h18v18H3zM3 9h18M9 21V9"/>',copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M17 4.5a3.5 3.5 0 0 1 0 7M22 20c0-2.6-1.7-4.6-4.5-5.4"/>',eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',undo:'<path d="M3 7v6h6M3 13a9 9 0 1 0 3-7"/>',all:'<path d="M20 6 9 17l-5-5M22 10l-8.5 8.5L11 16"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'};
  return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -378,6 +383,7 @@ function renderMenu(){
   `<button class="mi" data-act="fb">${ic('bulb',18)} <span class="flex-1">Idee &amp; problemi</span>${fbN()?'<i class="dot s"></i>':''}</button>`+
   (S.admin?`<button class="mi ${S.view==='board'?'on':''}" data-v="board">${ic('lock',18)} Tabellone palestre 26/27 &amp; Originale</button><button class="mi" data-act="add">${ic('plus',18)} Aggiungi bambino</button>`:'')+
   (canInstall()?`<button class="mi" data-act="install">${ic('plus',18)} Installa l'app sul telefono</button>`:'')+`<button class="mi" data-act="theme">${ic(isDark()?'sun':'moon',18)} Tema ${isDark()?'chiaro':'scuro'}</button>`+
+  (pushSupported()&&u?`<button class="mi" data-act="push">${ic(pushOn()?'check':'bell',18)} ${pushOn()?'Notifiche push attive':'Attiva notifiche push'}</button>`:'')+
     (u?`<button class="mi" data-act="out">${ic('out',18)} Esci</button>`:`<button class="mi" data-act="login">${ic('in',18)} Accedi</button>`);
 }
 function render(){
@@ -398,7 +404,7 @@ function buildShell(){
   $('#main').innerHTML=`<div class="max-w-3xl mx-auto">
    <div class="surf rounded-3xl p-4 mb-3 fade" style="box-shadow:0 12px 30px -18px rgba(20,32,61,.35)">
     <div class="flex items-start justify-between gap-2 mb-3"><div class="min-w-0"><div id="ttl" class="text-xl font-extrabold leading-tight"></div><div id="sub" class="text-sm font-semibold" style="color:var(--mute)"></div></div><button id="clr" data-v="all" class="btn chip rounded-full hidden">✕ Tutti</button></div>
-    <div id="stats"><div class="grid grid-cols-4 gap-2"><div class="tile" style="--t:#64748b"><b id="nT">0</b><span>Previsti</span></div><div class="tile" style="--t:#10b981"><b id="nP">0</b><span>Presenti</span></div><div class="tile" style="--t:#f43f5e"><b id="nA">0</b><span>Assenti</span></div><div class="tile" style="--t:#f59e0b"><b id="nB">0</b><span>Non c'è</span></div></div>
+    <div id="stats"><div class="grid grid-cols-4 gap-2"><div class="tile" style="--t:#64748b"><b id="nT">0</b><span>👥 Previsti</span></div><div class="tile" style="--t:#10b981"><b id="nP">0</b><span>✅ Presenti</span></div><div class="tile" style="--t:#f43f5e"><b id="nA">0</b><span>❌ Assenti</span></div><div class="tile" style="--t:#f59e0b"><b id="nB">0</b><span>🚫 Non c'è</span></div></div>
     <div class="flex justify-between text-xs font-bold mt-3 mb-1"><span id="pTxt"></span><span id="pPct"></span></div><div class="pbar"><i id="bP" style="background:var(--ok);width:0"></i><i id="bA" style="background:var(--ko);width:0"></i></div></div>
    </div>
    <div id="inst" class="hidden surf rounded-2xl p-3 mb-3 flex items-center gap-3 fade"><span class="ico" style="width:2.6rem;height:2.6rem">${ic('plus',20)}</span><span class="flex-1 min-w-0"><b class="block text-[.95rem] leading-tight">Metti Vico sulla Home</b><span class="text-xs font-semibold" style="color:var(--mute)">Icona sul telefono, a schermo intero</span></span><button data-act="install" class="btn px-3.5 py-2.5 text-sm text-white flex-none" style="background:var(--coral)">Installa</button><button data-act="instx" class="flex-none grid place-items-center" style="width:2.5rem;height:2.5rem;border-radius:999px;color:var(--mute)" aria-label="Nascondi">${ic('x',16)}</button></div>
@@ -439,6 +445,12 @@ function refresh(){
   $('#pTxt').textContent=eff?(done>=eff?'Appello completato ✓':`Mancano ${eff-done} da segnare`):'Nessun bambino previsto';
   $('#pPct').textContent=(eff?Math.round(done/eff*100):0)+'%';
   $('#bP').style.width=(eff?c.p/eff*100:0)+'%';$('#bA').style.width=(eff?c.a/eff*100:0)+'%';
+  /* Piccolo premio quando l'appello del giorno si chiude: solo quando passa
+     da "mancava qualcuno" a "completo" in questa sessione, non al primo caricamento. */
+  S._celMap=S._celMap||new Map();
+  const wasDone=S._celMap.get(S.date),isDone=!!eff&&done>=eff;
+  if(wasDone===false&&isDone){bump($('#pTxt'));toast('🎉 Appello completato!')}
+  S._celMap.set(S.date,isDone);
   $('#note').innerHTML=S.can?'':`<div class="rounded-2xl p-3 mb-3 text-sm font-semibold flex items-center gap-2.5" style="background:color-mix(in srgb,var(--coral) 11%,var(--surf));border:1px solid color-mix(in srgb,var(--coral) 30%,transparent)"><span style="color:var(--coral)">${ic('eye',20)}</span><span class="flex-1">${S.user?'Il tuo account non è abilitato all\'appello: puoi solo guardare. Chiedi a un Admin di renderti Allenatore.':'Stai guardando in sola visualizzazione.'}</span>${S.user?'':`<button data-act="login" class="btn px-3 py-1.5 text-white text-sm" style="background:var(--coral)">Accedi</button>`}</div>`;
   renderList();
 }
@@ -556,6 +568,8 @@ function fbDot(){
   const n=fbN(),adm=isFbAdmin();
   b.innerHTML=ic('chat',20)+(n?`<i class="dot">${adm?(n>9?'9+':n):''}</i>`:'');
   b.setAttribute('aria-label',n?'Idee e problemi: nuovi messaggi':'Idee e problemi');
+  /* Pallino col numero sull'icona dell'app installata: funziona subito, senza server. */
+  try{if(navigator.setAppBadge)n?navigator.setAppBadge(n):navigator.clearAppBadge?.()}catch(e){}
 }
 function fbRefresh(){fbDot();renderMenu();fbRender()}
 function fbStart(){
@@ -696,6 +710,37 @@ async function installApp(){
 }
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
+/* ---------- NOTIFICHE PUSH ----------
+   Il badge sul numero dell'icona (fbBadge) funziona subito, senza server.
+   Le notifiche push vere (quando l'app è chiusa) arrivano solo se un
+   Cloud Function del progetto le invia: qui prepariamo permesso + token. */
+let messaging=null;
+msgSupported().then(ok=>{if(!ok)return;try{
+  messaging=getMessaging(app);
+  onMessage(messaging,p=>{const n=p.notification||{};toast(n.title?(n.body?n.title+' — '+n.body:n.title):'Nuova notifica')});
+}catch(e){}}).catch(()=>{});
+const pushSupported=()=>typeof Notification!=='undefined'&&'serviceWorker' in navigator;
+const pushOn=()=>typeof Notification!=='undefined'&&Notification.permission==='granted'&&localStorage.getItem('vico-push')==='1';
+async function enablePush(){
+  if(!S.user){toast('Accedi per attivare le notifiche');openLogin();return}
+  if(!VAPID_KEY||!messaging){toast('Notifiche push non ancora configurate dall\'Admin');return}
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){toast('Permesso negato: abilitalo dalle impostazioni del browser');return}
+    const reg=await navigator.serviceWorker.ready;
+    const token=await getToken(messaging,{vapidKey:VAPID_KEY,serviceWorkerRegistration:reg});
+    if(!token)throw new Error('no-token');
+    await setDoc(doc(db,'fcmTokens',S.user.uid),{token,email:(S.user.email||'').toLowerCase(),ts:serverTimestamp()},{merge:true});
+    try{localStorage.setItem('vico-push','1')}catch(e){}
+    toast('Notifiche attivate');renderMenu();
+  }catch(e){toast('Non attivate: '+(e.code||e.message))}
+}
+async function disablePush(){
+  try{if(S.user)await deleteDoc(doc(db,'fcmTokens',S.user.uid))}catch(e){}
+  try{localStorage.removeItem('vico-push')}catch(e){}
+  toast('Notifiche disattivate');renderMenu();
+}
+
 /* ---------- MODALI ADMIN ---------- */
 const M=$('#modal');
 const openM=k=>{M.dataset.k=k;M.classList.remove('hidden');M.classList.add('flex')};
@@ -747,6 +792,43 @@ function callConfirm(tel,nome){
   $('#cNo').onclick=closeM;
   $('#cYes').onclick=closeM;
 }
+/* ---------- SEGNA VELOCE: swipe sulla card ----------
+   Trascina a destra = presente, a sinistra = assente. I bottoni restano,
+   lo swipe è solo una scorciatoia; non tocca lo scroll verticale. */
+(function(){
+  const main=$('#main');if(!main)return;
+  let card=null,id=null,sx=0,sy=0,dx=0,locked=null;
+  const reset=()=>{if(card){card.style.transition='transform .22s cubic-bezier(.2,.8,.2,1),background-color .22s';card.style.transform='';card.style.removeProperty('background-color')}card=null;locked=null};
+  main.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    const el=e.target.closest('.kid');
+    if(!el||e.target.closest('button,a')||!S.can)return;
+    const k=expanded().find(x=>x.id===el.dataset.kid);
+    if(!k||(st(k)==='barrato'&&!S.admin))return;
+    card=el;id=el.dataset.kid;sx=e.clientX;sy=e.clientY;dx=0;locked=null;
+  });
+  main.addEventListener('pointermove',e=>{
+    if(!card)return;
+    const ddx=e.clientX-sx,ddy=e.clientY-sy;
+    if(locked===null){
+      if(Math.abs(ddx)<8&&Math.abs(ddy)<8)return;
+      locked=Math.abs(ddx)>Math.abs(ddy)*1.3;
+      if(!locked){card=null;return}
+    }
+    dx=Math.max(-120,Math.min(120,ddx));
+    card.style.transition='none';card.style.transform=`translateX(${dx}px)`;
+    const pct=Math.min(Math.abs(dx)/110*22,22);
+    card.style.backgroundColor=dx>4?`color-mix(in srgb, var(--ok) ${pct}%, var(--surf))`:dx<-4?`color-mix(in srgb, var(--ko) ${pct}%, var(--surf))`:'';
+  });
+  const end=()=>{
+    if(!card||locked!==true){reset();return}
+    if(dx>90)mark(id,'presente');else if(dx<-90)mark(id,'assente');
+    reset();
+  };
+  main.addEventListener('pointerup',end);
+  main.addEventListener('pointercancel',reset);
+})();
+
 /* ---------- EVENTI ---------- */
 document.addEventListener('click',async e=>{
   const menu=$('#menu');
@@ -775,6 +857,7 @@ document.addEventListener('click',async e=>{
     else if(a==='add')kidModal();
     else if(a==='fb')openFb();
     else if(a==='install')installApp();
+    else if(a==='push')pushOn()?disablePush():enablePush();
     else if(a==='instx'){try{localStorage.setItem('vico-inst-x',Date.now())}catch(x){}showInst()}
     else if(a==='gofri'||a==='gomon'){const x=parse(S.date),w=x.getDay();setDate(iso(addDays(x,a==='gofri'?(w===6?-1:-2):(w===6?2:1))))}
   }
