@@ -186,7 +186,7 @@ const firebaseConfig={apiKey:"AIzaSyAkkXqDZlSJUwdjFWkvoUfHagvAQJA9pWQ",authDomai
 /* Chiave pubblica VAPID per le notifiche push: da generare in
    Firebase Console → Impostazioni progetto → Cloud Messaging → Certificati web push.
    Finché resta vuota, il pulsante "Notifiche push" avvisa che manca la configurazione. */
-const VAPID_KEY="BH7g89LhnqN-idTTS_O2_1-GnzYgfL-pX3H-iWR_gHCl4t3BhzIAonw7DnkEcdGLZVW-iXbSWZpxgYK_wVvBM8A";
+const VAPID_KEY="BLKaVh2dwS3qLit4AW8aO9vbEHnID-N8lNl54lZhP5mUQKe2gxC7Q6lsf_7jxILcjNFLPjiSMeHsIkkNwSyi-Ac";
 /* Cache locale persistente: in palestra la rete salta; le presenze segnate offline
    restano in coda e si sincronizzano da sole al rientro della connessione. */
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
